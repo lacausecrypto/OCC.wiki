@@ -164,9 +164,95 @@ Stream real-time SSE events for a running or completed execution.
 $ occ logs 1a2b3c4d
 ```
 
+### occ cancel \<executionId\>
+
+Cancel a running execution. Kills all active processes.
+
+```bash
+$ occ cancel 1a2b3c4d
+Cancelled: 1a2b3c4d
+```
+
+### occ queue
+
+Show queue statistics and recent jobs.
+
+```bash
+$ occ queue
+
+Queue Stats:
+  Queued:   3
+  Running:  2
+  Done:     47
+  Errors:   1
+  Workers:  2/5
+  Avg wait: 4s
+
+Recent Jobs:
+  done    deep-researcher (p5) → exec_abc123
+  running code-review (p10)
+  queued  content-engine (p3)
+```
+
+### occ timeline \<executionId\>
+
+Time-travel: view the full step checkpoint history.
+
+```bash
+$ occ timeline 1a2b3c4d
+
+Timeline for 1a2b3c4d:
+
+  done    search_mainstream (12.3s) [450+1800 tok]  2026-03-29 14:00:12
+  done    search_contrarian (14.1s) [380+1600 tok]  2026-03-29 14:00:14
+  done    search_academic (11.8s) [420+1900 tok]    2026-03-29 14:00:12
+  done    evaluate_sources (5.2s)                    2026-03-29 14:00:26
+  done    merge_perspectives (8.7s)                  2026-03-29 14:00:31
+  done    synthesize (15.4s)                         2026-03-29 14:00:40
+```
+
+### occ stats \<chainName\>
+
+Execution statistics for a chain (from SQLite).
+
+```bash
+$ occ stats deep-researcher
+
+Stats for deep-researcher:
+  Total runs:     12
+  Success rate:   91.7%
+  Avg duration:   42.3s
+  Total tokens:   14500 input, 38200 output
+  Est. total cost: ~$0.617 (Sonnet rates)
+```
+
+### occ approve / reject
+
+Approve or reject a gate step.
+
+```bash
+$ occ approve 1a2b3c4d gate_step
+Approved: 1a2b3c4d / gate_step
+
+$ occ reject 1a2b3c4d gate_step
+Rejected: 1a2b3c4d / gate_step
+```
+
+### occ run-pipeline
+
+Execute a pipeline (multi-chain workflow).
+
+```bash
+$ occ run-pipeline research-to-content --input topic="AI"
+
+Executing pipeline: research-to-content
+Inputs: {"topic":"AI"}
+Execution: pip_abc123
+```
+
 ### occ health
 
-Check if the OCC server is running.
+Check server health, queue status, and MCP servers.
 
 ```bash
 $ occ health
@@ -174,7 +260,25 @@ $ occ health
 OCC server is running
   Version: 2.0.0
   Running executions: 2
+  Queue: 3 queued, 2 running, 47 done
+  MCP servers: github, brave-search
   URL: http://localhost:4242
+```
+
+## Global Flags
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Output raw JSON (for scripting, piping to `jq`, CI/CD) |
+| `--priority N`, `-p N` | Execution priority 1-10 (default: 5, higher = first) |
+| `--input k=v`, `-i k=v` | Chain/pipeline input (repeatable) |
+
+```bash
+# Machine-readable output
+occ stats deep-researcher --json | jq '.successRate'
+
+# High-priority execution
+occ run urgent-chain --input data="critical" --priority 10
 ```
 
 ## Environment Variables
