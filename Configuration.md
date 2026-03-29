@@ -4,20 +4,29 @@
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| **Server** | | |
 | `REST_PORT` | `4242` | HTTP server port |
 | `REST_HOST` | `0.0.0.0` | HTTP server bind address |
+| **Paths** | | |
 | `CHAINS_DIR` | `../chains` | Directory containing chain YAML files |
 | `PIPELINES_DIR` | `../pipelines` | Directory containing pipeline YAML files |
 | `WORKSPACE_DIR` | — | Additional allowed directory for `/download` endpoint |
-| `EXECUTIONS_FILE` | `<tmpdir>/occ-executions.json` | Execution history file path |
+| **Execution** | | |
+| `CLAUDE_CLI` | `claude` | Path to Claude CLI binary |
+| `CLAUDE_BIN` | `claude` | Alternative Claude binary path (used by executor) |
+| `CLAUDE_TIMEOUT_MS` | `1800000` | Default per-step timeout (30 min) |
+| `MAX_CONCURRENT_EXECUTIONS` | `5` | Max simultaneous chain executions (queue worker pool size) |
 | `EXECUTION_MAX_AGE_DAYS` | `7` | Auto-purge executions older than N days |
-| `CLAUDE_TIMEOUT_MS` | `1800000` (30 min) | Default per-step timeout |
-| `CLAUDE_BIN` | `claude` | Path to Claude CLI binary |
-| `CLAUDE_CLI` | `claude` | Alternative path for Claude CLI (used by chain generator) |
-| `MAX_CONCURRENT_EXECUTIONS` | `5` | Max simultaneous chain executions |
-| `CANVAS_DIST` | `../canvas/dist` | Frontend static files directory |
-| `SCHEDULES_FILE` | `<chains_dir>/../schedules.json` | Schedule persistence file |
+| **Storage (SQLite)** | | |
+| `OCC_DB` | `<auto>` | SQLite database for executions + step checkpoints |
+| `OCC_QUEUE_DB` | `<auto>` | SQLite database for the job queue |
+| `SCHEDULES_FILE` | `<auto>` | Schedule persistence file path |
+| **External MCP** | | |
+| `MCP_SERVERS_CONFIG` | `<auto>` | Path to occ-mcp-servers.json (external MCP server config) |
+| **Display** | | |
 | `NO_COLOR` | — | Disable ANSI colors in Claude output |
+
+`<auto>` means OCC auto-resolves the path based on `CHAINS_DIR` (next to the chains directory). Override with an explicit path if needed.
 
 ## .mcp.json
 

@@ -122,15 +122,45 @@ Get the current date and time.
 - Returns ISO 8601 format: `2026-03-29T14:30:00.000Z`
 - Useful for time-aware prompts
 
-## Error Handling
+## Error Handling (`on_error`)
 
-If a pre-tool fails, the error is injected as the variable value:
+Control what happens when a pre-tool fails with the `on_error` field:
 
+```yaml
+pre_tools:
+  - type: bash
+    command: "risky_command"
+    inject_as: data
+    on_error: skip       # "inject" | "skip" | "fail"
 ```
-[PRE-TOOL ERROR: command not found]
-```
 
-The step continues with this error string in the prompt. Design your prompts to handle this gracefully, or use `condition` to skip steps when pre-tools fail.
+| Mode | Behavior |
+|------|----------|
+| `inject` (default) | Injects `[PRE-TOOL ERROR: message]` into the prompt. Backwards-compatible. |
+| `skip` | Injects empty string — step continues cleanly without error data. |
+| `fail` | Aborts the entire step with an error. Use for critical pre-tools. |
+
+**Examples:**
+
+```yaml
+# Optional enrichment — don't block if it fails
+- type: web_search
+  query: "latest news about {input.topic}"
+  inject_as: news
+  on_error: skip
+
+# Critical data — abort if unavailable
+- type: http_fetch
+  url: "https://api.internal.com/data"
+  inject_as: api_data
+  on_error: fail
+
+# Default — error visible in prompt (LLM can adapt)
+- type: bash
+  command: "git log --oneline -5"
+  inject_as: commits
+  # on_error: inject (default)
+```
 
 ## Multiple Pre-Tools
 

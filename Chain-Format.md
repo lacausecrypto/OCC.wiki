@@ -38,6 +38,7 @@ steps:                            # Required. At least 1 step.
     condition: '{var} == "value"'  # Optional. Skip step if condition is false.
     timeout_ms: 300000            # Optional. Per-step timeout (default: 5min).
     pre_tools: [...]              # Optional. Data injection before execution.
+                                   # Each pre-tool supports on_error: "inject" | "skip" | "fail"
     retry: { ... }                # Optional. Retry configuration.
     fallback_models: [...]        # Optional. Models to try if primary fails.
     cache: { ... }                # Optional. Result caching.
