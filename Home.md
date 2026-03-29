@@ -14,7 +14,8 @@ Welcome to the OCC documentation. OCC is a workflow orchestration engine for Cla
 - [[Pre-Tools]] — Inject data before steps (web search, API calls, files, bash)
 - [[Pipelines]] — Chain multiple chains together
 
-### API Reference
+### Tools
+- [[CLI]] — Command-line interface: run, validate, dry-run, cost estimate
 - [[REST API]] — All HTTP endpoints with request/response examples
 - [[MCP Tools]] — All 25 MCP tools for Claude Code / Claude Desktop
 
