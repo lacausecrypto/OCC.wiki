@@ -18,6 +18,7 @@ Welcome to the OCC documentation. OCC is a workflow orchestration engine for Cla
 - [[CLI]] — Command-line interface: run, validate, dry-run, cost estimate
 - [[REST API]] — All HTTP endpoints with request/response examples
 - [[MCP Tools]] — All 25 MCP tools for Claude Code / Claude Desktop
+- [[MCP Client]] — Consume external MCP servers (GitHub, Slack, PostgreSQL, etc.) in chains
 
 ### Advanced
 - [[Architecture]] — How OCC works internally (execution engine, dependency graph, process management)
