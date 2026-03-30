@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-OCC exposes 25 tools via Model Context Protocol (MCP). These are available in Claude Code and Claude Desktop when the MCP server is configured.
+OCC exposes 28 tools via Model Context Protocol (MCP). These are available in Claude Code and Claude Desktop when the MCP server is configured.
 
 ## Chain Management
 

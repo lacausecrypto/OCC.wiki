@@ -8,13 +8,13 @@ How OCC works under the hood.
 ┌──────────────────┐         ┌────────────────────┐
 │   Claude Code    │──MCP──▶│    MCP Server       │
 │   Claude Desktop │  stdio  │    (index.ts)       │
-└──────────────────┘         │  25 tools exposed   │
+└──────────────────┘         │  28 tools exposed   │
                              └────────┬───────────┘
                                       │
 ┌──────────────────┐         ┌────────▼───────────┐
 │   curl / Browser │──HTTP──▶│    REST Server      │
 │   Any client     │  :4242  │    (rest.ts)        │
-└──────────────────┘         │  30+ endpoints      │
+└──────────────────┘         │  40+ endpoints      │
                              │  SSE streaming      │
                              └────────┬───────────┘
                                       │

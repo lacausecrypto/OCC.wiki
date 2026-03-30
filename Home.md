@@ -2,7 +2,7 @@
 
 Welcome to the OCC documentation. OCC is a workflow orchestration engine for Claude AI agents — define multi-step chains in YAML, execute them with parallel processing, and access everything via MCP or REST API.
 
-**14 modules, 437 tests, 40+ REST endpoints, 25 MCP tools.**
+**15 modules, 553 tests, 40+ REST endpoints, 28 MCP tools.**
 
 ## Quick Navigation
 
@@ -19,7 +19,7 @@ Welcome to the OCC documentation. OCC is a workflow orchestration engine for Cla
 ### Tools & API
 - [[CLI]] — Command-line interface: run, validate, dry-run, cost estimate
 - [[REST API]] — All 40+ HTTP endpoints with request/response examples
-- [[MCP Tools]] — 25 MCP tools for Claude Code / Claude Desktop
+- [[MCP Tools]] — 28 MCP tools for Claude Code / Claude Desktop
 - [[MCP Client]] — Consume 10,000+ external MCP servers in chains
 
 ### Advanced
