@@ -2,183 +2,453 @@
 
 Pre-tools inject data into a step's prompt *before* the LLM runs. They execute in order and make their results available as `{inject_as}` variables.
 
-## Overview
+OCC has **27 pre-tool types** across 6 categories. All pre-tools support:
+- `{variable}` interpolation in string fields
+- `on_error: "inject" | "skip" | "fail"` — error handling
+- `timeout_ms` — per-pre-tool timeout (default: 30s)
+- `retry: N` — retry with exponential backoff
+- `cache_ttl_minutes: N` — cache result for N minutes
+- `parallel: true` — run in parallel with other parallel pre-tools
 
-```yaml
-steps:
-  - id: my_step
-    pre_tools:
-      - type: web_search
-        query: "AI trends 2026"
-        inject_as: trends
+Pre-tools also support **chaining**: the output of pre-tool A is available as `{inject_as}` in pre-tool B.
 
-      - type: current_datetime
-        inject_as: now
+---
 
-    prompt: |
-      Current date: {now}
-      Trends data: {trends}
-
-      Analyze the above trends.
-    output_var: analysis
-```
-
-Pre-tools are **not LLM calls** — they run in-process and cost zero tokens (except `web_search` which uses Claude's built-in search).
-
-## Available Pre-Tools
-
-### web_search
-
-Search the web using Claude's built-in web search tool.
-
-```yaml
-- type: web_search
-  query: "latest {input.topic} research papers 2026"
-  inject_as: search_results
-```
-
-The `query` field supports `{variable}` interpolation.
+## Data Fetching
 
 ### http_fetch
 
-Fetch data from any URL.
+Full HTTP client with method, headers, auth, body, and JSON path extraction.
 
 ```yaml
 - type: http_fetch
-  url: "https://api.example.com/data?q={input.query}"
-  inject_as: api_data
+  url: "https://api.example.com/search"
+  method: POST                              # GET (default), POST, PUT, PATCH, DELETE
+  headers:
+    Authorization: "Bearer {token}"         # {variable} interpolation
+    Content-Type: "application/json"
+  body: '{"query": "{input.topic}"}'        # Request body (POST/PUT/PATCH)
+  json_path: "data.results[0].name"         # Extract JSON path from response
+  timeout_ms: 10000
+  retry: 2
+  on_error: fail
+  inject_as: search_results
 ```
 
-- Supports `{variable}` interpolation in the URL
-- Response truncated to 50KB
-- Timeout: 30 seconds
-- Returns response body as text
+### web_search
+
+Search the web using Claude's built-in WebSearch tool.
+
+```yaml
+- type: web_search
+  query: "{input.topic} latest research"
+  inject_as: search_results
+```
+
+### mcp_call
+
+Call a tool on an external MCP server (GitHub, Slack, PostgreSQL, etc.).
+
+```yaml
+- type: mcp_call
+  server: "github"
+  tool: "search_repositories"
+  args: { query: "{input.topic}" }
+  inject_as: repos
+```
+
+Requires `occ-mcp-servers.json` config. See [[MCP Client]].
+
+### db_query
+
+SQL query via CLI (requires psql, mysql, or sqlite3 installed).
+
+```yaml
+- type: db_query
+  connection: "postgres://user:pass@localhost/mydb"
+  sql: "SELECT * FROM users WHERE role = 'admin' LIMIT 10"
+  inject_as: users
+```
+
+Supports: PostgreSQL (`postgres://`), MySQL (`mysql://`), SQLite (`path.db`).
+
+### parallel_fetch
+
+Batch multiple URLs with rate limiting.
+
+```yaml
+- type: parallel_fetch
+  urls:
+    - "https://api.example.com/page/1"
+    - "https://api.example.com/page/2"
+    - "https://api.example.com/page/3"
+  rate_limit_ms: 200
+  inject_as: all_pages
+```
+
+---
+
+## Files & Code
 
 ### read_file
 
-Read a file from disk.
-
 ```yaml
 - type: read_file
-  path: "/path/to/context.md"
-  inject_as: context
+  path: "/path/to/file.txt"
+  encoding: "utf-8"          # Any Node.js encoding (default: utf-8)
+  inject_as: content
 ```
-
-- Supports `{variable}` interpolation in the path
-- Returns file contents as UTF-8 text
 
 ### write_file
 
-Write content to a file.
-
 ```yaml
 - type: write_file
-  path: "/tmp/output.json"
-  content: "{previous_step_output}"
-  inject_as: write_result
+  path: "/tmp/output.txt"
+  content: "{analysis}"
+  append: true                # Append instead of overwrite (default: false)
+  encoding: "utf-8"
+  inject_as: file_path
 ```
-
-- Supports `{variable}` interpolation in both `path` and `content`
-- Creates parent directories if needed
-- Returns "OK" on success
 
 ### bash
 
-Execute a shell command.
-
 ```yaml
 - type: bash
-  command: "git log --oneline -5"
-  inject_as: recent_commits
+  command: "git log --oneline -10"
+  stderr: true                # Capture stderr too (default: false)
+  timeout_ms: 30000
+  inject_as: git_log
 ```
 
-- Supports `{variable}` interpolation in the command
-- Timeout: 30 seconds
-- Max output: 10MB
-- Returns stdout as text
+### diff_inject
+
+Git diff — structured, LLM-optimized format with per-file summaries.
+
+```yaml
+- type: diff_inject
+  repo: "{repo_path}"
+  base: "main"                # Base ref (default: main)
+  head: "HEAD"                # Head ref (default: HEAD)
+  max_tokens: 4000            # Max output size in estimated tokens
+  inject_as: smart_diff
+```
+
+### ast_parse
+
+Extract code structure (functions, classes, imports, exports, types) using regex-based parsing.
+
+```yaml
+- type: ast_parse
+  path: "{repo_path}/src/index.ts"
+  extract: ["functions", "classes", "exports", "types"]
+  inject_as: code_structure
+```
+
+Supports: TypeScript/JavaScript, Python, Go.
+
+### ocr
+
+Image → text via Tesseract.
+
+```yaml
+- type: ocr
+  image_path: "/tmp/document.png"
+  language: "fra"             # Tesseract language code (default: eng)
+  inject_as: extracted_text
+```
+
+### screenshot
+
+URL → PNG screenshot via Playwright.
+
+```yaml
+- type: screenshot
+  url: "https://example.com/dashboard"
+  viewport: { width: 1440, height: 900 }
+  wait_ms: 3000
+  inject_as: screenshot_path
+```
+
+### pdf_generate
+
+HTML → PDF via wkhtmltopdf or Chrome headless.
+
+```yaml
+- type: pdf_generate
+  html: "<h1>Report</h1><p>{analysis}</p>"
+  output_path: "/tmp/report.pdf"
+  inject_as: pdf_path
+```
+
+---
+
+## State & Memory
+
+### state_load / state_save
+
+Persistent key-value store across chain executions. Chains remember results between runs.
+
+```yaml
+# Load state from a previous run
+- type: state_load
+  key: "last_scan_results"
+  scope: "bounty-hunter"      # Chain name or "global" (default: current chain)
+  default: "No previous data"
+  inject_as: previous_results
+
+# Save state for the next run (in a later step)
+- type: state_save
+  key: "last_scan_results"
+  value: "{scan_results}"
+  scope: "bounty-hunter"
+  inject_as: save_status
+```
+
+### vector_query / vector_index
+
+Local semantic search via SQLite FTS5. RAG without external infrastructure.
+
+```yaml
+# Index documents
+- type: vector_index
+  collection: "project_docs"
+  source: "{document_content}"
+  chunk_size: 512
+  inject_as: index_status
+
+# Query indexed documents
+- type: vector_query
+  collection: "project_docs"
+  query: "authentication architecture"
+  top_k: 5
+  inject_as: relevant_docs
+```
+
+### semantic_cache
+
+Cache by semantic similarity (not exact hash). Re-running similar queries returns cached results.
+
+```yaml
+- type: semantic_cache
+  query: "{input.topic} market analysis"
+  cache_ttl_minutes: 720
+  similarity_threshold: 0.85
+  inject_as: cached_analysis
+```
+
+### graph_query
+
+Knowledge graph with triples (subject → predicate → object).
+
+```yaml
+# Write triples
+- type: graph_query
+  triples:
+    - { subject: "OCC", predicate: "is_a", object: "orchestrator" }
+    - { subject: "OCC", predicate: "uses", object: "Claude" }
+  inject_as: write_status
+
+# Read triples
+- type: graph_query
+  graph_query_subject: "OCC"
+  inject_as: occ_facts
+```
+
+---
+
+## Data Processing
+
+### json_parse
+
+Extract a field from JSON output (handles markdown-wrapped JSON).
+
+```yaml
+- type: json_parse
+  input: "{llm_output}"
+  json_path: "opportunities[0].name"
+  inject_as: best_opportunity
+```
+
+### template_render
+
+Handlebars-style template engine with `{{#each}}`, `{{#if}}`, nested paths.
+
+```yaml
+- type: template_render
+  template: |
+    {{#each items}}
+    - {{name}}: {{value}}
+    {{/each}}
+    {{#if show_total}}Total: {{total}}{{/if}}
+  data:
+    items: [{ name: "A", value: 1 }, { name: "B", value: 2 }]
+    show_total: true
+    total: 3
+  inject_as: formatted
+```
+
+### embed_compare
+
+Compare two texts — returns similarity score and drift detection.
+
+```yaml
+- type: embed_compare
+  text_a: "{previous_analysis}"
+  text_b: "{current_analysis}"
+  inject_as: drift_report
+  # Returns: {"similarity": 0.73, "verdict": "partially_changed", "new_keywords": [...]}
+```
+
+### cost_gate
+
+Check token budget mid-execution. Skip or warn if over budget.
+
+```yaml
+- type: cost_gate
+  budget_usd: 0.50
+  action: "warn"              # "warn" | "skip" | "downgrade"
+  inject_as: budget_status
+  # Returns: {"status": "within_budget", "spent_usd": 0.12, "remaining_usd": 0.38}
+```
+
+---
+
+## Notifications
+
+### notify
+
+Multi-channel notifications (Slack, Discord, Telegram, webhook).
+
+```yaml
+- type: notify
+  channel: "slack"            # slack | discord | telegram | webhook
+  webhook_url: "{env:SLACK_WEBHOOK}"
+  message: "Chain found {count} results"
+  inject_as: notification_status
+```
+
+### email
+
+Send email via SMTP or SendGrid.
+
+```yaml
+- type: email
+  to: "user@example.com"
+  subject: "Alert: {input.topic}"
+  content: "Details: {analysis}"
+  provider: sendgrid           # smtp (default) | sendgrid
+  inject_as: email_result
+```
+
+### approval_request
+
+Generate a shareable approval URL for human-in-the-loop workflows.
+
+```yaml
+- type: approval_request
+  title: "Deploy to production?"
+  description: "Changes: {diff_summary}"
+  expires_hours: 4
+  inject_as: approval_info
+  # Returns: {"approve_url": "http://...", "approve_command": "curl ...", "token": "..."}
+```
+
+---
+
+## System
 
 ### env_var
-
-Read an environment variable.
 
 ```yaml
 - type: env_var
   var_name: "API_KEY"
+  default_value: "demo_key"   # Fallback if not set (default: "")
   inject_as: key
 ```
 
-- Returns the value of the environment variable
-- Returns empty string if not set
-
 ### current_datetime
-
-Get the current date and time.
 
 ```yaml
 - type: current_datetime
+  timezone: "Europe/Paris"     # IANA timezone (default: UTC)
+  format: "locale"             # iso (default) | locale | unix
   inject_as: now
 ```
 
-- Returns ISO 8601 format: `2026-03-29T14:30:00.000Z`
-- Useful for time-aware prompts
+### sandbox_exec
 
-## Error Handling (`on_error`)
+Run commands in an isolated Docker container.
 
-Control what happens when a pre-tool fails with the `on_error` field:
+```yaml
+- type: sandbox_exec
+  image: "node:20-slim"
+  command: "npm install && npm test"
+  mount: "/project:/workspace"
+  timeout_ms: 60000
+  inject_as: test_results
+```
+
+---
+
+## Error Handling
 
 ```yaml
 pre_tools:
-  - type: bash
-    command: "risky_command"
+  - type: http_fetch
+    url: "https://unreliable.api.com"
+    on_error: skip       # "inject" (default) | "skip" | "fail"
+    retry: 3             # Retry 3 times with backoff
+    timeout_ms: 5000     # 5 second timeout
     inject_as: data
-    on_error: skip       # "inject" | "skip" | "fail"
 ```
 
 | Mode | Behavior |
 |------|----------|
-| `inject` (default) | Injects `[PRE-TOOL ERROR: message]` into the prompt. Backwards-compatible. |
-| `skip` | Injects empty string — step continues cleanly without error data. |
-| `fail` | Aborts the entire step with an error. Use for critical pre-tools. |
+| `inject` | Injects `[PRE-TOOL ERROR: message]` into prompt (default) |
+| `skip` | Injects empty string — step continues cleanly |
+| `fail` | Aborts the step with an error |
 
-**Examples:**
+## Pre-Tool Chaining
 
-```yaml
-# Optional enrichment — don't block if it fails
-- type: web_search
-  query: "latest news about {input.topic}"
-  inject_as: news
-  on_error: skip
-
-# Critical data — abort if unavailable
-- type: http_fetch
-  url: "https://api.internal.com/data"
-  inject_as: api_data
-  on_error: fail
-
-# Default — error visible in prompt (LLM can adapt)
-- type: bash
-  command: "git log --oneline -5"
-  inject_as: commits
-  # on_error: inject (default)
-```
-
-## Multiple Pre-Tools
-
-Pre-tools execute in order. Later pre-tools can reference results from earlier ones:
+Pre-tools execute sequentially by default. Output of pre-tool A is available in pre-tool B:
 
 ```yaml
 pre_tools:
-  - type: bash
-    command: "cat package.json"
-    inject_as: pkg
+  # Step 1: Get auth token
+  - type: env_var
+    var_name: API_TOKEN
+    inject_as: token
 
+  # Step 2: Use token in API call (chaining!)
+  - type: http_fetch
+    url: "https://api.example.com/data"
+    headers:
+      Authorization: "Bearer {token}"
+    inject_as: api_data
+```
+
+## Parallel Execution
+
+Mark pre-tools as `parallel: true` to run them simultaneously:
+
+```yaml
+pre_tools:
+  - type: web_search
+    query: "topic A news"
+    parallel: true           # ← runs in parallel
+    inject_as: news_a
+  - type: web_search
+    query: "topic B news"
+    parallel: true           # ← runs in parallel
+    inject_as: news_b
   - type: bash
-    command: "echo {pkg} | jq '.dependencies | keys[]'"
-    inject_as: deps
+    command: "echo done"     # ← sequential (after parallel batch)
+    inject_as: status
 ```
 
 ## See Also
 
-- [[Chain Format]] — Full YAML reference
+- [[Chain Format]] — YAML reference
 - [[Step Types]] — How steps use pre-tool data
+- [[MCP Client]] — External MCP server configuration
 - [[Token Optimization]] — Pre-tools reduce LLM token usage
