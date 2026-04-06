@@ -11,38 +11,74 @@ How OCC works under the hood.
 └──────────────────┘         │  28 tools exposed   │
                              └────────┬───────────┘
                                       │
-┌──────────────────┐         ┌────────▼───────────┐
-│   curl / Browser │──HTTP──▶│    REST Server      │
-│   Any client     │  :4242  │    (rest.ts)        │
-└──────────────────┘         │  40+ endpoints      │
-                             │  SSE streaming      │
+┌──────────────────┐         ┌────────▼───────────┐        ┌──────────────────┐
+│   curl / Browser │──HTTP──▶│    REST Server      │◀──────│  React Dashboard │
+│   Any client     │  :4242  │    (rest.ts)        │ :5173 │  (frontend-react)│
+└──────────────────┘         │  102 endpoints      │       │  Canvas + Chat   │
+                             │  SSE streaming      │       └──────────────────┘
                              └────────┬───────────┘
                                       │
-                    ┌─────────────────┼─────────────────┐
-                    ▼                 ▼                  ▼
-           ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-           │    Loader     │  │   Executor   │  │  Scheduler   │
-           │  (loader.ts)  │  │(executor.ts) │  │(scheduler.ts)│
-           │              │  │              │  │              │
-           │ YAML parsing  │  │ Chain runner  │  │ Cron jobs    │
-           │ Zod validation│  │ Process mgmt  │  │ Auto-execute │
-           │ Dep. graph    │  │ Caching       │  │              │
-           └──────┬───────┘  └──────┬───────┘  └──────────────┘
-                  │                 │
-                  ▼                 ▼
-           ┌──────────┐     ┌──────────────┐
-           │ chains/   │     │  Claude CLI   │
-           │  (YAML)   │     │  (subprocess) │
-           └──────────┘     └──────────────┘
+          ┌───────────────────────────┼───────────────────────────┐
+          ▼                           ▼                           ▼
+ ┌──────────────┐            ┌──────────────┐           ┌──────────────┐
+ │    Loader     │            │   Executor   │           │  Scheduler   │
+ │  (loader.ts)  │            │(executor.ts) │           │(scheduler.ts)│
+ │ YAML parsing  │            │ Chain runner  │           │ Cron jobs    │
+ │ Zod validation│            │ Wave parallel │           │ Auto-execute │
+ │ Dep. graph    │            │ Checkpoints   │           └──────────────┘
+ └──────┬───────┘            └──────┬───────┘
+        │                           │
+        ▼                    ┌──────▼───────┐
+ ┌──────────┐                │  Providers    │
+ │ chains/   │                │(providers.ts) │
+ │  (YAML)   │                │ Claude CLI    │
+ └──────────┘                │ OpenRouter    │
+                             │ OpenAI        │
+ ┌──────────┐                │ Ollama        │
+ │ SQLite DB │◀──────────────│ HuggingFace   │
+ │ (storage) │  checkpoints  │ Custom        │
+ │ (queue)   │  executions   └───────────────┘
+ └──────────┘
 ```
 
-## Module Breakdown
+## Module Breakdown (18 modules)
+
+### Core
+| Module | Description |
+|--------|-------------|
+| `rest.ts` | Express HTTP server — 102 endpoints, SSE streaming, CORS, security headers |
+| `index.ts` | MCP server — 28 tools over stdio transport |
+| `executor.ts` | Chain execution engine — wave parallelism, checkpoints, cancellation |
+| `loader.ts` | YAML loading, Zod validation, dependency graph (topological sort) |
+| `pipeline-loader.ts` | Pipeline YAML loading and validation |
+| `pipeline-executor.ts` | Pipeline orchestration (chain-level dependency graph) |
+
+### Infrastructure
+| Module | Description |
+|--------|-------------|
+| `storage.ts` | SQLite persistence — executions, step checkpoints, WAL mode |
+| `queue.ts` | SQLite job queue — priority scheduling, worker pool, retry |
+| `scheduler.ts` | Cron-based chain scheduling with `node-cron` |
+| `providers.ts` | Multi-LLM provider management — 6 provider types, AES-256-GCM key encryption |
+| `claude-runner.ts` | Claude CLI subprocess management — spawn, stream, timeout, kill |
+| `mcp-client.ts` | External MCP server client — connect, discover tools, call |
+
+### Tools
+| Module | Description |
+|--------|-------------|
+| `pretool-executor.ts` | 29 pre-tool types execution (http_fetch, bash, vector_query, etc.) |
+| `pretool-extras.ts` | Advanced pre-tools: state management, vector DB, graph DB, semantic cache |
+| `linter.ts` | Chain linter — 20+ lint rules, dry-run execution planner |
+| `style-extractor.ts` | CSS/color extraction from URLs (Playwright headless for CSS-in-JS) |
+| `blob.ts` | BLOB canvas — organic workflow graph with autonomous agent loop |
+| `logger.ts` | Structured logging with level filtering |
 
 ### loader.ts — Chain Loading & Validation
 
 1. **YAML parsing** — `js-yaml` converts YAML to JavaScript objects
 2. **Zod validation** — Every field validated against strict schema
 3. **Dependency graph** — Topological sort (Kahn's algorithm) produces execution waves
+4. **Path resolution** — Uses `fileURLToPath` for cross-platform compatibility (handles spaces in paths)
 
 ```
 Chain YAML → js-yaml → Zod safeParse → buildDependencyGraph → waves[]
@@ -71,50 +107,55 @@ for each wave in dependency_graph:
 ```
 1. Check condition → skip if false
 2. Check cache → return cached if valid
-3. Run pre-tools → inject variables
+3. Run pre-tools (29 types) → inject variables
 4. Resolve {variables} in prompt
-5. Spawn Claude CLI process
-6. Stream stdout → SSE events
+5. Route to LLM provider (Claude CLI / OpenRouter / OpenAI / Ollama / HuggingFace)
+6. Stream output → SSE events + mini-terminal
 7. Validate output (guardrails)
 8. Store result in variables map
 9. Save to cache if enabled
-10. Persist execution state
+10. Persist checkpoint to SQLite
 ```
 
-**Process management:**
+**Process management (Claude CLI):**
 - Each step spawns `claude --print --output-format stream-json`
 - Timeout: configurable per-step, default 5 minutes
 - Escalation: SIGTERM → wait 3s → SIGKILL
 - Heartbeat: every 30s, checks if process is still alive
 - Cancellation: kills all active processes for an execution
 
-**Concurrency control:**
-- Max 5 concurrent executions (configurable)
-- Returns HTTP 429 when exceeded
-- Each execution tracks its active child processes
+**Multi-provider routing:**
+- Steps specify `model: "provider/model"` or `provider: "openrouter"`
+- Auto-detection: `claude-*` → Claude CLI, `gpt-*` → OpenAI, etc.
+- OpenAI-compatible: streaming and non-streaming, with tool calling support
 
-### rest.ts — HTTP Server
+### providers.ts — LLM Provider Management
 
-Express server with:
-- JSON + YAML body parsing (2MB limit)
-- CORS enabled (all origins)
-- SSE streaming with 30s heartbeat
-- Static file serving for optional frontend
+| Provider | Type | API Format | Key Required |
+|----------|------|------------|-------------|
+| Claude | `claude` | CLI subprocess | No (CLI auth) |
+| OpenRouter | `openrouter` | OpenAI-compatible | Yes |
+| OpenAI | `openai` | OpenAI native | Yes |
+| Ollama | `ollama` | OpenAI-compatible (local) | No |
+| HuggingFace | `huggingface` | OpenAI-compatible (router.huggingface.co) | Optional |
+| Custom | `custom` | OpenAI-compatible | Yes |
 
-### scheduler.ts — Cron Scheduling
+API keys encrypted with AES-256-GCM (scrypt key derivation) at rest.
 
-- Uses `node-cron` for cron expression parsing
-- Schedules persisted to JSON file
-- Loads on startup, restores active schedules
-- Toggle on/off without deleting
+### storage.ts — SQLite Persistence
 
-### pipeline-executor.ts — Pipeline Orchestration
+- **WAL mode** for concurrent read/write
+- **Executions table** — ID, chain name, status, input, result, timestamps
+- **Steps table** — checkpoint per step with output, tokens, duration
+- **Auto-purge** — executions older than `EXECUTION_MAX_AGE_DAYS` (default 7)
 
-Similar to chain executor but at the chain level:
-1. Load all referenced chains
-2. Build dependency graph between chains
-3. Execute chains in waves
-4. Pass outputs between chains via variable mapping
+### queue.ts — Job Queue
+
+- SQLite-backed persistent queue
+- Priority scheduling (1-10, higher = first)
+- Configurable worker pool (default 5)
+- Retry with exponential backoff
+- Stats: queued, running, done, errored, avg wait time
 
 ## Data Flow
 
@@ -137,30 +178,16 @@ Step 2 prompt: "Summarize: {research}" → "Summarize: Research findings..."
 ### Persistence
 
 ```
-Executions → executions.json (last 200, purged after 7 days)
-Schedules  → schedules.json
-Cache      → cache/{chain_name}/{hash}.json (TTL-based)
-Pipelines  → pipeline-executions.json (last 50)
+Executions    → SQLite (occ-main.db) — step checkpoints, token usage, timing
+Queue         → SQLite (occ-queue.db) — persistent job queue
+Schedules     → JSON (schedules.json) — cron definitions
+Cache         → SQLite (occ-main.db) — prompt hash → cached output
+State         → SQLite (occ-state.db) — key-value store for chains
+Vectors       → SQLite (occ-vector.db) — FTS5 text embeddings
+Graph         → SQLite (occ-graph.db) — triple store (subject-predicate-object)
+LLM Providers → JSON (llm-providers.json) — encrypted API keys
+BLOB Sessions → JSON (blobs/) — canvas state per session
 ```
-
-All persistence is file-based (no database required). Files are written asynchronously (non-blocking).
-
-## Process Model
-
-```
-OCC Server (Node.js)
-├── Express HTTP server (single thread)
-├── MCP stdio transport (single connection)
-├── Scheduler (node-cron timers)
-└── Active executions
-    ├── Execution A
-    │   ├── Step 1 → claude process (PID 1234)
-    │   └── Step 2 → claude process (PID 1235)
-    └── Execution B
-        └── Step 1 → claude process (PID 1236)
-```
-
-Each step is a separate `claude` CLI process. Node.js manages process lifecycle, collects output, and streams events.
 
 ## Error Recovery
 
@@ -173,6 +200,8 @@ Each step is a separate `claude` CLI process. Node.js manages process lifecycle,
 | Claude CLI missing | Detected at startup, clear error message |
 | Execution cancelled | All child processes killed, pending steps skipped |
 | Cache corruption | Silent fallback to re-execution |
+| Provider API error | Retries per provider, error propagated to step |
+| SQLite lock | WAL mode prevents contention; queue retries on busy |
 
 ## See Also
 

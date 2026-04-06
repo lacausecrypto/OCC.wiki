@@ -6,16 +6,33 @@
 OCC (Claude Chain Orchestrator) is a workflow engine that lets you define multi-step AI agent chains in YAML and execute them with automatic parallel processing, dependency resolution, and real-time streaming.
 
 ### Do I need an Anthropic API key?
-No. OCC uses the Claude CLI, which handles authentication. You need Claude CLI installed and authenticated (`claude auth login`).
+Not directly. OCC uses the Claude CLI by default, which handles its own authentication (`claude auth login`). But you can also use other providers (OpenRouter, OpenAI, Ollama, HuggingFace) — each with their own key setup.
 
 ### What models can I use?
-Any model available through Claude CLI: `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5`. Specify per-step with the `model` field.
+OCC supports 6 LLM providers:
+- **Claude CLI** — `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5`
+- **OpenRouter** — 200+ models (GPT-4o, Gemini, Llama, DeepSeek, Mistral...)
+- **OpenAI** — GPT-4o, GPT-4o-mini, o3-mini, o4-mini
+- **Ollama** — Any local model (Llama, Mistral, Phi, Qwen...)
+- **HuggingFace** — 118 free models via Inference API (DeepSeek R1, Qwen 3, Gemma 4...)
+- **Custom** — Any OpenAI-compatible API
+
+Specify per-step with the `model` field: `model: "openrouter/gpt-4o"` or `model: "ollama/llama3.2"`.
 
 ### How much does it cost to run?
-Depends on your chain. A typical 6-step chain costs ~$0.05-0.15 with Sonnet. See [[Token Optimization]] for cost reduction techniques.
+Depends on your chain and provider. A typical 6-step chain costs ~$0.05-0.15 with Claude Sonnet. With HuggingFace free tier or Ollama local models, it costs $0. See [[Token Optimization]] for cost reduction techniques.
 
 ### Does it work on Windows?
-Yes. OCC is cross-platform (macOS, Linux, Windows). CI runs on all three.
+Yes. OCC is cross-platform (macOS, Linux, Windows). CI runs on all three with Node.js 20 and 22.
+
+### Is there a GUI?
+Yes. OCC includes a React dashboard (frontend-react/) with:
+- Chain/pipeline management
+- Visual canvas editor (BLOB)
+- Workflow chat (conversational chain builder)
+- Real-time SSE execution monitoring with mini-terminals
+- Settings panel (providers, Ollama, HuggingFace, schedules, MCP servers)
+- Run at `http://localhost:5173` with `cd frontend-react && npm run dev`
 
 ---
 
