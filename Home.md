@@ -56,11 +56,12 @@ Welcome to the OCC documentation. OCC is an open-source multi-model workflow orc
 |--------|-------|
 | REST endpoints | 102 |
 | MCP tools | 28 |
-| Pre-tool types | 29 |
-| Step types | 11 |
+| Pre-tool types | 30 (including image_generate) |
+| Step types | 12 (including image_gen) |
+| Input types | 9 (string, number, boolean, enum, file, image, json, url, text) |
 | LLM providers | 6 (Claude, OpenRouter, OpenAI, Ollama, HuggingFace, Custom) |
 | Example chains | 16 |
 | Example pipelines | 5 |
-| Test files | 49 |
-| Tests | 1789 |
+| Test files | 50 |
+| Tests | 1814 |
 | CI platforms | Ubuntu, macOS, Windows × Node 20 + 22 |
