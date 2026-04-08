@@ -2,7 +2,7 @@
 
 Welcome to the OCC documentation. OCC is an open-source multi-model workflow orchestration engine — define multi-step chains in YAML, execute them with parallel processing, and access everything via MCP, REST API, or the React dashboard.
 
-**49 test files, 1789 tests, 102 REST endpoints, 28 MCP tools, 6 LLM providers.**
+**3243 tests (111 files), 102 REST endpoints, 28 MCP tools, 6 LLM providers, setup check modal.**
 
 ## Quick Navigation
 
@@ -49,6 +49,7 @@ Welcome to the OCC documentation. OCC is an open-source multi-model workflow orc
 | **Provider** | An LLM backend: Claude CLI, OpenRouter, OpenAI, Ollama (local), HuggingFace, or any OpenAI-compatible API. |
 | **BLOB** | The visual canvas — an organic workflow graph builder with conversational AI. |
 | **Workflow Chat** | A chat-based chain builder with agentic actions (run, stop, debug, modify steps). |
+| **Setup Check** | On first launch, a modal verifies all prerequisites (Claude CLI, Ollama, Docker...) with action buttons and auto-refresh. |
 
 ## Project Stats
 
@@ -60,8 +61,11 @@ Welcome to the OCC documentation. OCC is an open-source multi-model workflow orc
 | Step types | 12 (including image_gen) |
 | Input types | 9 (string, number, boolean, enum, file, image, json, url, text) |
 | LLM providers | 6 (Claude, OpenRouter, OpenAI, Ollama, HuggingFace, Custom) |
-| Example chains | 16 |
+| Example chains | 19 (including 3 benchmark chains) |
 | Example pipelines | 5 |
-| Test files | 50 |
-| Tests | 1814 |
+| Backend test files | 59 |
+| Backend tests | 2344 |
+| Frontend test files | 52 |
+| Frontend tests | 899 |
+| **Total tests** | **3243** |
 | CI platforms | Ubuntu, macOS, Windows × Node 20 + 22 |
