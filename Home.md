@@ -1,6 +1,6 @@
-# OCC — Claude Chain Orchestrator Wiki
+# OCC — Orchestrator Chain Chimera Wiki
 
-Welcome to the OCC documentation. OCC is an open-source multi-model workflow orchestration engine — define multi-step chains in YAML, execute them with parallel processing, and access everything via MCP, REST API, or the React dashboard.
+Welcome to the OCC documentation. OCC is an open-source YAML-first LLM orchestrator — define multi-step chains in YAML, execute them with automatic parallel processing, 30 pre-tools at zero token cost, and access everything via MCP, REST API, or the Chimera React dashboard.
 
 **3243 tests (111 files), 102 REST endpoints, 28 MCP tools, 6 LLM providers, setup check modal.**
 
